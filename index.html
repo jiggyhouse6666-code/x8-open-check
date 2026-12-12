@@ -374,6 +374,7 @@ function fmtHM(ts){
   var d = new Date(ts);
   return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
 }
+function ownerList(it){ var a=[]; if(it.owner) a.push(it.owner); if(it.owner2 && it.owner2!==it.owner) a.push(it.owner2); return a; }
 function staffName(id){ var s = STAFF.filter(function(x){return x.id===id;})[0]; return s ? s.name : (id||''); }
 
 /* ---------- 状態 ---------- */
@@ -851,7 +852,7 @@ function renderCheckTab(){
       var st = itemState(it.id);
       html += '<div class="item-row'+(st.checked?' checked':'')+'" data-item="'+escAttr(it.id)+'">'
         + '<span class="item-check">✓</span>'
-        + '<span class="item-body"><div class="item-name">'+escHtml(it.name)+(it.owner?'<span class="owner-tag">担当 '+escHtml(staffName(it.owner))+'</span>':'')+'</div>'
+        + '<span class="item-body"><div class="item-name">'+escHtml(it.name)+(ownerList(it).length?'<span class="owner-tag">担当 '+ownerList(it).map(function(o){return escHtml(staffName(o));}).join('・')+'</span>':'')+'</div>'
         + (st.checked ? '<div class="item-meta"><span class="who">'+escHtml(staffName(st.checkedBy))+'</span> · '+fmtHM(st.checkedAt)+'</div>' : '')
         + '</span></div>';
     });
@@ -903,7 +904,8 @@ function renderAdminTab(){
       html += '<div class="admin-row">'
         + '<div class="admin-move"><button data-itmove="up" data-id="'+escAttr(it.id)+'" '+(idx===0?'disabled':'')+'>▲</button><button data-itmove="down" data-id="'+escAttr(it.id)+'" '+(idx===catItems.length-1?'disabled':'')+'>▼</button></div>'
         + '<div class="fields"><input type="text" data-itedit="'+escAttr(it.id)+'" value="'+escAttr(it.name)+'">'
-        + '<select class="owner-sel" data-itowner="'+escAttr(it.id)+'"><option value="">担当者なし</option>'+STAFF.map(function(st){ return '<option value="'+st.id+'"'+(it.owner===st.id?' selected':'')+'>担当：'+escHtml(st.name)+'</option>'; }).join('')+'</select></div>'
+        + '<select class="owner-sel" data-itowner="'+escAttr(it.id)+'"><option value="">担当者1なし</option>'+STAFF.map(function(st){ return '<option value="'+st.id+'"'+(it.owner===st.id?' selected':'')+'>担当：'+escHtml(st.name)+'</option>'; }).join('')+'</select>'
+        + '<select class="owner-sel" data-itowner2="'+escAttr(it.id)+'"><option value="">担当者2なし</option>'+STAFF.map(function(st){ return '<option value="'+st.id+'"'+(it.owner2===st.id?' selected':'')+'>担当：'+escHtml(st.name)+'</option>'; }).join('')+'</select>'+'</div>'
         + '<button class="btn small danger outline" data-itdel="'+escAttr(it.id)+'">削除</button>'
         + '</div>';
     });
@@ -1045,6 +1047,10 @@ function addItem(catId, name){
   var sameCat = items.filter(function(it){return it.categoryId===catId;});
   var maxOrder = sameCat.reduce(function(m,it){return Math.max(m,it.order||0);},0);
   items.push({id:genId('i'), categoryId:catId, name:name, order:maxOrder+1, deleted:false});
+  persistItems(); renderAll();
+}
+function setItemOwner2(id, owner){
+  items = items.map(function(it){ return it.id===id ? Object.assign({},it,{owner2:owner||''}) : it; });
   persistItems(); renderAll();
 }
 function setItemOwner(id, owner){
@@ -1406,6 +1412,7 @@ function wireEvents(){
   });
   tabAdmin.addEventListener('change', function(e){
     var catedit = e.target.closest('[data-catedit]'); if(catedit){ editCategoryName(catedit.getAttribute('data-catedit'), catedit.value); return; }
+    var itowner2 = e.target.closest('[data-itowner2]'); if(itowner2){ setItemOwner2(itowner2.getAttribute('data-itowner2'), itowner2.value); return; }
     var itowner = e.target.closest('[data-itowner]'); if(itowner){ setItemOwner(itowner.getAttribute('data-itowner'), itowner.value); return; }
     var itedit = e.target.closest('[data-itedit]'); if(itedit){ editItemName(itedit.getAttribute('data-itedit'), itedit.value); return; }
     var ocatedit = e.target.closest('[data-ocatedit]'); if(ocatedit){ editOrderCategoryName(ocatedit.getAttribute('data-ocatedit'), ocatedit.value); return; }
