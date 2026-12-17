@@ -1446,13 +1446,19 @@ function boot(){
 
   // ルート全体をリアルタイム購読。誰かが書き込む度にここが呼ばれ、
   // ページ再読み込みなしで即座に画面へ反映される。
-  onValue(rootRef, function(snapshot){
-    var val = snapshot.val();
-    if(!val || !val.categories || Object.keys(val.categories).length===0){
+  /* 必要な枝だけを購読する。ルート全体を購読すると、同じデータベースにある
+     他アプリのデータ(TIME CHECKの写真など 約85MB)まで毎回ダウンロードしてしまい、
+     回線の遅い従業員のスマホでは開けなくなる。 */
+  var live = {categories:undefined, items:undefined, days:undefined, listVersion:undefined, orderCategories:undefined, orderItems:undefined, orderDays:undefined};
+  function applyLive(){
+    if(Object.keys(live).some(function(k){ return live[k] === undefined; })) return;   // 全部の枝がそろうまで待つ
+    var val = live;
+    if(!val.categories || Object.keys(val.categories).length===0){
       categories = DEFAULT_CATEGORIES.slice();
       items = DEFAULT_ITEMS.slice();
       allDays = {};
-      set(rootRef, {categories: arrToObj(categories), items: arrToObj(items), days:{}}).catch(function(err){
+      /* 最初の1回だけ、この2つの枝だけ書く(ルート全体は上書きしない) */
+      update(rootRef, {categories: arrToObj(categories), items: arrToObj(items)}).catch(function(err){
         console.error('initial seed failed', err);
       });
     } else {
@@ -1465,17 +1471,20 @@ function boot(){
         doApplyNewList();
       }
     }
-    orderCategories = (val && val.orderCategories) ? objToArr(val.orderCategories) : [];
-    orderItems = (val && val.orderItems) ? objToArr(val.orderItems) : [];
-    allOrderDays = (val && val.orderDays) ? val.orderDays : {};
+    orderCategories = val.orderCategories ? objToArr(val.orderCategories) : [];
+    orderItems = val.orderItems ? objToArr(val.orderItems) : [];
+    allOrderDays = val.orderDays ? val.orderDays : {};
     var today = todayStr();
     currentSubscribedDate = today;
     dayDoc = allDays[today] || {date:today, items:{}};
     orderDayDoc = allOrderDays[today] || {date:today, items:{}};
     renderAll();
-  }, function(err){
-    console.error('onValue error', err);
-    toast('データベースへの接続に失敗しました');
+  }
+  Object.keys(live).forEach(function(k){
+    onValue(ref(db, k), function(snap){ live[k] = snap.val(); applyLive(); }, function(err){
+      console.error('onValue error', k, err);
+      toast('データベースへの接続に失敗しました');
+    });
   });
 }
 
